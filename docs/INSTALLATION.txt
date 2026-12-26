@@ -1,0 +1,12 @@
+KATION - Installation
+
+Windows: Ordner "Kation.vst3" komplett nach C:\Program Files\Common Files\VST3 kopieren.
+macOS:   "Kation.vst3" nach /Library/Audio/Plug-Ins/VST3 kopieren.
+         Das Plugin ist nicht bei Apple notarisiert. Falls macOS es blockiert, im Terminal:
+         xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/Kation.vst3
+Linux:   Ordner "Kation.vst3" nach ~/.vst3 kopieren.
+
+Danach in der DAW die Plugins neu scannen. Kation erscheint unter Instrumente.
+Kation.clap ist nur fuer DAWs mit CLAP-Unterstuetzung.
+
+Kation steht in keiner Verbindung zu Alesis oder inMusic.

@@ -1,0 +1,65 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Windows, os: ubuntu-latest}
+          - {name: macOS, os: macos-latest}
+          - {name: Linux, os: ubuntu-22.04}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: recursive}
+      - if: matrix.name == 'Windows'
+        run: |
+          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix
+          P=x86_64-w64-mingw32
+          printf 'CC=%s-gcc-posix\nCXX=%s-g++-posix\nAR=%s-ar\nSTRIP=%s-strip\nWINDRES=%s-windres\n' $P $P $P $P $P >> "$GITHUB_ENV"
+      - if: matrix.name == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev
+      - if: matrix.name == 'macOS'
+        run: echo "MACOS_UNIVERSAL=true" >> "$GITHUB_ENV"
+      - run: make plugin
+      - if: matrix.name == 'macOS'
+        run: |
+          for b in bin/Kation.vst3 bin/Kation.clap; do codesign --force --deep -s - "$b"; done
+          lipo -info bin/Kation.vst3/Contents/MacOS/Kation
+      - name: Paket
+        run: |
+          mkdir -p paket/Kation-${{ matrix.name }}
+          cp -R bin/Kation.vst3 bin/Kation.clap docs/INSTALLATION.txt THIRD_PARTY.md paket/Kation-${{ matrix.name }}/
+          cd paket && zip -qry Kation-${{ matrix.name }}.zip Kation-${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kation-${{ matrix.name }}
+          path: paket/*.zip
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: dl, merge-multiple: true}
+      - run: |
+          cp -r messpaket Ion-Messpaket && zip -qr dl/Ion-Messpaket.zip Ion-Messpaket
+          gh release create "$GITHUB_REF_NAME" dl/*.zip --prerelease --title "Kation $GITHUB_REF_NAME" --notes "Fruehe Testversion. Der Klang ist noch nicht am Original kalibriert."
+        env:
+          GH_TOKEN: ${{ github.token }}

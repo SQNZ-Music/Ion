@@ -1,0 +1,3 @@
+*.syx binary
+*.mid binary
+*.sh text eol=lf

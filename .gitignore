@@ -1,0 +1,13 @@
+/bin/
+/build/
+/render
+/testlauf
+/messpaket/pruef_*.wav
+__pycache__/
+# Alesis-Firmware ist urheberrechtlich geschuetzt und gehoert nicht ins Repository
+*[Ff]irmware*
+*_os_v*
+*_OS_v*
+# Messaufnahmen sind zu gross fuer Git
+*.wav
+*.flac

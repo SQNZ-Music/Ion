@@ -48,7 +48,7 @@ make plugin   # Ergebnis liegt in bin/
 
 Unter Linux werden die Entwicklungspakete von OpenGL, X11, Xext, Xrandr und Xcursor gebraucht. GitHub baut bei jeder Änderung alle drei Systeme und prüft die Installer unter Windows und macOS.
 
-Neue Version veröffentlichen: Nummer in `VERSION` ändern, dann einen passenden Tag wie `v0.2.0` hochladen.
+Neue Version veröffentlichen: Nummer in `VERSION` ändern, dann unter [Releases](https://github.com/SQNZ-Music/Ion/releases/new) einen passenden Tag wie `v0.2.0` anlegen und veröffentlichen. Die Installer werden danach automatisch gebaut und angehängt.
 
 ## Messen und kalibrieren
 

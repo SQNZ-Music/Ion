@@ -106,7 +106,8 @@ jobs:
       - run: |
           test "v$(cat VERSION)" = "$GITHUB_REF_NAME"
           cp -r messpaket Ion-Messpaket && zip -qr dl/Ion-Messpaket.zip Ion-Messpaket
-          gh release create "$GITHUB_REF_NAME" dl/* --prerelease --title "Kation $GITHUB_REF_NAME" --notes-file docs/VERSION-HINWEISE.md
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --prerelease --title "Kation $GITHUB_REF_NAME" --notes-file docs/VERSION-HINWEISE.md
+          gh release upload "$GITHUB_REF_NAME" dl/* --clobber
         env:
           GH_TOKEN: ${{ github.token }}
 

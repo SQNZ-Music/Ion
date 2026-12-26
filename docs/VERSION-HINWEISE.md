@@ -1,7 +1,7 @@
 Frühe Testversion. Der Klang ist noch nicht am Original kalibriert, Arpeggiator und Vocoder fehlen.
 
 - **Windows:** `Kation-Windows-Setup.exe`
-- **macOS (Intel und Apple Silicon):** `Kation-macOS.pkg`
+- **macOS (Intel und Apple Silicon):** `Kation-macOS.pkg`. Die Datei erscheint hier, sobald GitHub den Mac-Build abgeschlossen hat.
 - **Linux:** `Kation-Linux.zip`
 - **Messungen am Ion:** `Ion-Messpaket.zip`
 

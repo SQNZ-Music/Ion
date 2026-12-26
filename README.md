@@ -23,12 +23,19 @@ Es fehlen: Arpeggiator, Vocoder, Hall und Delay des Micron.
 | [`plugin`](plugin) | Plugin und Oberfläche |
 | [`messpaket`](messpaket) | Testpatches, MIDI-Sequenzen und Anleitung zum Vermessen des Originals |
 | [`tools`](tools) | Offline-Renderer, Erzeugung und Auswertung der Messungen |
+| [`installer`](installer) | Installer für Windows (NSIS) und macOS (pkg) |
 | [`tests`](tests) | Prüfung von Patchformat und Klangkern |
 | [`docs/Recherche.md`](docs/Recherche.md) | Recherche zu Hardware, Klangerzeugung und SysEx |
 
 ## Installieren
 
-Fertige Pakete stehen unter [Releases](https://github.com/SQNZ-Music/Ion/releases), die Schritte in [`docs/INSTALLATION.txt`](docs/INSTALLATION.txt).
+Unter [Releases](https://github.com/SQNZ-Music/Ion/releases) liegen:
+
+- **Windows:** `Kation-Windows-Setup.exe`. Es lässt sich über die Windows-Einstellungen wieder entfernen.
+- **macOS:** `Kation-macOS.pkg` für Intel und Apple Silicon.
+- **Linux:** `Kation-Linux.zip`
+
+Die Installer sind nicht digital signiert, deshalb warnen Windows und macOS beim Öffnen. Was dann zu tun ist, steht in [`docs/INSTALLATION.txt`](docs/INSTALLATION.txt).
 
 ## Selbst bauen
 
@@ -39,7 +46,9 @@ make test     # Patchformat und Klangkern prüfen
 make plugin   # Ergebnis liegt in bin/
 ```
 
-Unter Linux werden die Entwicklungspakete von OpenGL, X11, Xext, Xrandr und Xcursor gebraucht. GitHub baut bei jeder Änderung Windows, macOS und Linux.
+Unter Linux werden die Entwicklungspakete von OpenGL, X11, Xext, Xrandr und Xcursor gebraucht. GitHub baut bei jeder Änderung alle drei Systeme und prüft die Installer unter Windows und macOS.
+
+Neue Version veröffentlichen: Nummer in `VERSION` ändern, dann einen passenden Tag wie `v0.2.0` hochladen.
 
 ## Messen und kalibrieren
 

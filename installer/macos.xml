@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Kation @VERSION@</title>
+  <welcome file="willkommen.html" mime-type="text/html"/>
+  <conclusion file="fertig.html" mime-type="text/html"/>
+  <options customize="allow" require-scripts="false" hostArchitectures="x86_64,arm64"/>
+  <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>
+  <choices-outline><line choice="vst3"/><line choice="clap"/></choices-outline>
+  <choice id="vst3" title="VST3-Plugin" description="Für fast alle DAWs, zum Beispiel Cubase, Reaper, Ableton Live und Studio One."><pkg-ref id="audio.kation.vst3"/></choice>
+  <choice id="clap" title="CLAP-Plugin" description="Nur für DAWs mit CLAP-Unterstützung, zum Beispiel Bitwig und Reaper."><pkg-ref id="audio.kation.clap"/></choice>
+  <pkg-ref id="audio.kation.vst3" version="@VERSION@">Kation-vst3.pkg</pkg-ref>
+  <pkg-ref id="audio.kation.clap" version="@VERSION@">Kation-clap.pkg</pkg-ref>
+</installer-gui-script>

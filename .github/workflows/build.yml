@@ -6,51 +6,96 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PLUGINVAL: https://github.com/Tracktion/pluginval/releases/latest/download
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: make test
-  build:
+
+  linux:
     needs: test
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {name: Windows, os: ubuntu-latest}
-          - {name: macOS, os: macos-latest}
-          - {name: Linux, os: ubuntu-22.04}
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with: {submodules: recursive}
-      - if: matrix.name == 'Windows'
-        run: |
-          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix
+      - run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev
+      - run: make plugin
+      - run: |
+          mkdir -p Kation-Linux && cp -R bin/Kation.vst3 bin/Kation.clap docs/INSTALLATION.txt THIRD_PARTY.md Kation-Linux/
+          zip -qr Kation-Linux.zip Kation-Linux
+      - uses: actions/upload-artifact@v4
+        with: {name: Kation-Linux, path: Kation-Linux.zip}
+
+  windows:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: recursive}
+      - run: |
+          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix nsis
           P=x86_64-w64-mingw32
           printf 'CC=%s-gcc-posix\nCXX=%s-g++-posix\nAR=%s-ar\nSTRIP=%s-strip\nWINDRES=%s-windres\n' $P $P $P $P $P >> "$GITHUB_ENV"
-      - if: matrix.name == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev
-      - if: matrix.name == 'macOS'
-        run: echo "MACOS_UNIVERSAL=true" >> "$GITHUB_ENV"
       - run: make plugin
-      - if: matrix.name == 'macOS'
-        run: |
-          for b in bin/Kation.vst3 bin/Kation.clap; do codesign --force --deep -s - "$b"; done
-          lipo -info bin/Kation.vst3/Contents/MacOS/Kation
-      - name: Paket
-        run: |
-          mkdir -p paket/Kation-${{ matrix.name }}
-          cp -R bin/Kation.vst3 bin/Kation.clap docs/INSTALLATION.txt THIRD_PARTY.md paket/Kation-${{ matrix.name }}/
-          cd paket && zip -qry Kation-${{ matrix.name }}.zip Kation-${{ matrix.name }}
+      - run: cd installer && makensis -V2 -DVERSION=$(cat ../VERSION) -DBIN=../bin -DOUT=../Kation-Windows-Setup.exe windows.nsi
       - uses: actions/upload-artifact@v4
-        with:
-          name: Kation-${{ matrix.name }}
-          path: paket/*.zip
+        with: {name: Kation-Windows, path: Kation-Windows-Setup.exe}
+
+  windows-pruefen:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: {run: {shell: pwsh}}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: Kation-Windows}
+      - name: Installieren
+        run: |
+          $p = Start-Process .\Kation-Windows-Setup.exe -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer: $($p.ExitCode)" }
+          Get-Item "$env:CommonProgramFiles\VST3\Kation.vst3\Contents\x86_64-win\Kation.vst3", "$env:CommonProgramFiles\CLAP\Kation.clap", "$env:ProgramFiles\Kation\Uninstall.exe"
+          Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Kation
+      - name: VST3 pruefen
+        run: |
+          Invoke-WebRequest "$env:PLUGINVAL/pluginval_Windows.zip" -OutFile pv.zip; Expand-Archive pv.zip pv
+          $p = Start-Process pv\pluginval.exe -ArgumentList '--strictness-level 8 --skip-gui-tests --validate-in-process --timeout-ms 300000 --validate "C:\Program Files\Common Files\VST3\Kation.vst3"' -Wait -PassThru -NoNewWindow -RedirectStandardOutput pv.txt
+          Get-Content pv.txt | Select-Object -Last 15
+          if ($p.ExitCode -ne 0) { throw 'pluginval' }
+      - name: Entfernen
+        run: |
+          Start-Process "$env:ProgramFiles\Kation\Uninstall.exe" -ArgumentList '/S' -Wait
+          Start-Sleep 5
+          if ((Test-Path "$env:CommonProgramFiles\VST3\Kation.vst3") -or (Test-Path "$env:CommonProgramFiles\CLAP\Kation.clap") -or (Test-Path "$env:ProgramFiles\Kation")) { throw 'Reste gefunden' }
+
+  macos:
+    needs: test
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: recursive}
+      - run: make plugin MACOS_UNIVERSAL=true
+      - run: installer/macos.sh "$(cat VERSION)" bin Kation-macOS.pkg
+      - name: Installieren und pruefen
+        run: |
+          sudo installer -pkg Kation-macOS.pkg -target /
+          B=/Library/Audio/Plug-Ins/VST3/Kation.vst3; ls -d "$B" /Library/Audio/Plug-Ins/CLAP/Kation.clap
+          lipo -info "$B/Contents/MacOS/"*; codesign --verify --deep --verbose "$B"
+          curl -fsSL -o pv.zip "$PLUGINVAL/pluginval_macOS.zip" && unzip -q pv.zip
+          pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --skip-gui-tests --validate-in-process --timeout-ms 300000 --validate "$B" > pv.txt 2>&1 || { tail -60 pv.txt; exit 1; }
+          tail -5 pv.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: Kation-macOS, path: Kation-macOS.pkg}
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [linux, windows, windows-pruefen, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -59,7 +104,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {path: dl, merge-multiple: true}
       - run: |
+          test "v$(cat VERSION)" = "$GITHUB_REF_NAME"
           cp -r messpaket Ion-Messpaket && zip -qr dl/Ion-Messpaket.zip Ion-Messpaket
-          gh release create "$GITHUB_REF_NAME" dl/*.zip --prerelease --title "Kation $GITHUB_REF_NAME" --notes "Fruehe Testversion. Der Klang ist noch nicht am Original kalibriert."
+          gh release create "$GITHUB_REF_NAME" dl/* --prerelease --title "Kation $GITHUB_REF_NAME" --notes-file docs/VERSION-HINWEISE.md
         env:
           GH_TOKEN: ${{ github.token }}

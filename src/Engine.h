@@ -1,6 +1,7 @@
 // Kation sound engine: 8-voice virtual analog after the documented structure of
 // the instrument it is measured against. No firmware or DSP code was used.
-// Everything marked CAL is an assumption to be calibrated against recordings.
+// Everything marked CAL is an assumption to be calibrated against recordings,
+// "measured" comes from recordings of an Ion with OS 1.06.
 #pragma once
 #include "IonParams.h"
 #include <algorithm>
@@ -8,23 +9,29 @@
 
 namespace kation {
 
-namespace cal { // --- calibration constants (all CAL) ---
-constexpr float kFilterModOct   = 10.f;  // octaves at 100 % filter frequency modulation
-constexpr float kFilterEnvOct   = 8.f;   // octaves at 100 % envelope amount
+namespace cal { // --- calibration constants (CAL unless noted) ---
+constexpr float kFilterModOct   = 10.f;  // measured, octaves at 100 % filter frequency modulation
+constexpr float kFilterEnvOct   = 10.f;  // measured, octaves at 100 % envelope amount
 constexpr float kPitchFullOct   = 10.f;  // documented
 constexpr float kPitchNarrowOct = 1.f;   // documented
 constexpr float kFmIndex        = 32.f;  // documented, radians at 100 %
 constexpr float kFmExpOct       = 6.f;   // documented
-constexpr float kUnisonCents    = 50.f;  // spread at detune 100
+constexpr float kUnisonCents    = 100.f; // measured: +-100 cents at detune 100, evenly spaced
 constexpr float kDriftCents     = 8.f;
-constexpr float kExpCurve       = 5.f;   // envelope exp slope constant
-constexpr float kVoiceGain      = 0.25f;
+constexpr float kExpCurve       = 4.158883f; // measured: 6 ln 2, a 64:1 exponential
+constexpr float kVoiceGain      = 0.5f;
+constexpr float kRingGain       = 0.5f;   // measured
+constexpr float kNoiseGain      = 1.04f;  // measured, white
+constexpr float kOscLpHz = 11330.f, kOscLpQ = 0.67f; // measured oscillator roll-off
+constexpr float kOscMaxHz       = 5000.f; // pitches above are folded down by octaves (limit lies between 4.2 and 6.2 kHz)
+constexpr float kLadderHeadroom = 0.03f;  // measured via the self-oscillation level of mg
 }
 
 constexpr float kPi=3.14159265358979f;
 inline float clampf(float x,float a,float b){ return x<a?a:x>b?b:x; }
 inline float sat(float x){ x=clampf(x,-3.f,3.f); return x*(27.f+x*x)/(27.f+9.f*x*x); } // tanh approx
 inline float fastpow2(float x){ return std::exp2(x); }
+inline float level(float x){ return (fastpow2(4.f*x)-1.f)*(1.f/15.f); } // measured: law of all level knobs, velocity and amp envelope
 
 struct Rng { uint32_t s=0x12345678u; float bi(){ s^=s<<13; s^=s>>17; s^=s<<5; return (int32_t)s*(1.f/2147483648.f);} };
 
@@ -34,10 +41,10 @@ struct Osc {
     float ph=0, prevEff=0, y1=0; int dir=1; int wave=1; float shape=0;
     float corr0=0, corr1=0;
     bool wrapped=false; float wrapT=0; // fraction of sample *since* the wrap
-    void reset(float p=0){ ph=p; prevEff=p; dir=1; y1=0; corr0=corr1=0; }
+    void reset(float p=0){ ph=p; prevEff=p; dir=1; y1=0; for(float&q:z) q=0; corr0=corr1=0; }
     static float sinShape(float p,float sh){
         float s=std::sin(2*kPi*p); float a=std::fabs(sh); if(a<0.001f) return s;
-        float m=std::pow(std::fabs(s),1.f+4.f*a); return s<0?-m:m; // pure sine .. sine^5
+        float m=std::pow(std::fabs(s),1.f+4.f*a*a); return s<0?-m:m; // measured: sine .. sine^5
     }
     float naive(float p) const {
         switch(wave){
@@ -59,7 +66,7 @@ struct Osc {
         corr0=corr1; corr1=0;
         float dt=clampf(std::fabs(inc),1e-6f,0.49f);
         if(wave==1) width_=clampf(0.5f+0.5f*shape,dt,1.f-dt);
-        else if(wave==2) width_=clampf(0.5f+0.49f*shape,dt,1.f-dt);
+        else if(wave==2) width_=clampf(0.5f+0.375f*shape,dt,1.f-dt); // measured: 12.5 % .. 87.5 %
         wrapped=false;
         float old=ph; ph+=inc*dir;
         if(ph>=1.f){ ph-=1.f; wrapped=true; wrapT=ph/dt; } else if(ph<0.f){ ph+=1.f; wrapped=true; wrapT=(1.f-ph)/dt; }
@@ -79,6 +86,8 @@ struct Osc {
         if(sync){
             if(hard){ float before=naive(wrap(ph-syncT*inc*dir)); dir=1; ph=clampf(syncT*dt,0.f,0.999f);
                 if(!pmOn) blep(syncT,naive(0.f)-before); }
+            else if(dir<0){ float before=naive(wrap(ph-syncT*inc*dir)), s0=slope(ph,dt)*dir; dir=1; ph=clampf(syncT*dt,0.f,0.999f); // measured: every forward run starts at phase 0
+                if(!pmOn){ blep(syncT,naive(0.f)-before); blamp(syncT,slope(ph,dt)-s0); } }
             else { float s0=slope(ph,dt)*dir; // soft: reverse direction, mirror the remaining travel
                 ph=wrap(ph-2.f*syncT*inc*dir); dir=-dir; if(!pmOn) blamp(syncT,slope(ph,dt)*dir-s0); }
         }
@@ -86,6 +95,23 @@ struct Osc {
         if(pmOn){ float e=wrap(ph+pm); y=naive(e); prevEff=e; } else y=naive(ph);
         float out=y1+corr0; y1=y; return out;
     }
+    // Measured: fixed roll-off, a steeper low-pass that closes with rising pitch (from about 1.5 kHz)
+    // and a fade to a sine near the top. This is how the instrument avoids aliasing.
+    struct Bq { float b0=1,b1=0,b2=0,a1=0,a2=0; static Bq lp(float f,float q,float sr){ float w=2*kPi*std::min(f,0.4f*sr)/sr,al=std::sin(w)/(2*q),c=std::cos(w),n=1.f/(1+al); Bq r; r.b0=r.b2=(1-c)*0.5f*n; r.b1=(1-c)*n; r.a1=-2*c*n; r.a2=(1-al)*n; return r; } };
+    float z[6]={}; Bq h1,h2; bool hi=false; float mix=0;
+    static float bq(float x,const Bq& c,float* z){ float y=c.b0*x+z[0]; z[0]=c.b1*x-c.a1*y+z[1]; z[1]=c.b2*x-c.a2*y; return y; }
+    void setPitch(float hz,float sr){
+        bool on=hz>1500.f&&wave!=0; if(on&&!hi) for(int i=2;i<6;++i) z[i]=0; hi=on; mix=0; if(!on) return;
+        static const float X[5]={1500,2091,2635,3133,5000}, Y[5]={30000,8700,5500,4900,4900};
+        int i=0; while(i<3&&hz>X[i+1]) ++i; float t=std::log(hz/X[i])/std::log(X[i+1]/X[i]); float fc=Y[i]*std::pow(Y[i+1]/Y[i],clampf(t,0.f,1.f));
+        h1=Bq::lp(fc,0.541f,sr); h2=Bq::lp(fc,1.307f,sr); float m=clampf((hz-2700.f)/1300.f,0.f,1.f); mix=m*m*(3-2*m);
+    }
+    float finish(float x,const Bq& c,bool pm){
+        if(wave==0) return x;
+        float y=bq(x,c,z); if(!hi||pm) return y;
+        y=bq(bq(y,h1,z+2),h2,z+4);
+        if(mix>0.f){ float pk= wave==1? 0.25f+0.5f*width_ : 0.5f*width_; float amp= wave==1? 0.80f : 1.27f; y+=mix*(amp*std::cos(2*kPi*(ph-pk))-y); }
+        return y; }
     float slope(float p,float dt) const {
         if(wave==0) return 2*kPi*dt*std::cos(2*kPi*p); if(wave==1) return p<width_?2*dt/width_:-2*dt/(1-width_); return 0; }
     void corner(int which,float t,float dt,int d){
@@ -130,7 +156,7 @@ struct Filter {
         float r=c.r;
         if(type==6){ float f=c.fc*(1.f-0.42f*r); c.g=std::tan(kPi*f/sr); c.G=c.g/(1.f+c.g); } // 3 poles ring at sqrt(3) x fc
         switch(type){
-            case 1: c.k=4.15f*r; break;                         // self oscillates close to 100 %
+            case 1: c.k=4.3f*r; fc*=1.f+1.55e-5f*fc; c.fc=clampf(fc,8.f,sr*0.45f); c.g=std::tan(kPi*c.fc/sr); c.G=c.g/(1.f+c.g); break; // measured: runs sharp towards the top
             case 2: case 3: case 4: c.k=1.42f*(1.f-r)*(1.f-r)+0.02f; break;
             case 5: c.k=4.05f*r; break;
             case 6: c.k=9.0f*r; break;                          // 3 poles need k=8
@@ -158,7 +184,7 @@ struct Filter {
     inline float run(float x,const Co& c){
         switch(c.type){
             case 0: return x;
-            case 1: l1.run(x,c.G,c.k,0.7f); return l1.y[3];
+            case 1: l1.run(x,c.G,c.k,cal::kLadderHeadroom); return l1.y[3];
             case 2: v[0].runSat(x,c.g,c.k); return v[0].lp;
             case 3: v[0].runSat(x,c.g,c.k); return v[0].bp;
             case 4: v[0].runSat(x,c.g,c.k); return v[0].hp;
@@ -324,7 +350,7 @@ public:
     int v[kNumPatch]; Global g; float outTrim=1.f;
 
     Engine(){ Patch p; memcpy(v,p.v,sizeof v); for(int i=0;i<NV;++i){ vo[i].rng.s=0x9E3779B9u*(i+1)|1; for(float&d:vo[i].driftT) d=vo[i].rng.bi(); } setSampleRate(48000); }
-    void setSampleRate(double s){ hsr=(float)s; os=s<=50000?2:1; sr=hsr*os; for(auto&x:vo){ kill(x);} fx.reset(); ctl=0; }
+    void setSampleRate(double s){ hsr=(float)s; os=s<=50000?2:1; sr=hsr*os; oscLp=Osc::Bq::lp(cal::kOscLpHz,cal::kOscLpQ,sr); for(auto&x:vo){ kill(x);} fx.reset(); ctl=0; }
     void setParam(int i,int x){ if(i>=0&&i<kNumPatch) v[i]=clampi(x,kParams[i].min,kParams[i].max); }
     void panic(){ for(auto&x:vo) kill(x); nHeld=0; }
     int activeVoices() const { int n=0; for(auto&x:vo) n+=x.active; return n; }
@@ -379,7 +405,7 @@ public:
 private:
     static bool bad(float f){ uint32_t u; memcpy(&u,&f,4); return (u&0x7f800000u)==0x7f800000u; }
     Voice vo[NV]; float hsr=48000,sr=96000; int os=2,ctl=0; uint64_t clock=0; uint8_t heldN[32]; int nHeld=0; float lastNote=60;
-    Rng grng; Drive drv; Fx fx; Half dL,dR; float pxl=0,pxr=0,driveAmt=0,progLev=0.8f,fxMod[5]={}; int nm=0,nl=0,dm=0;
+    Osc::Bq oscLp; Rng grng; Drive drv; Fx fx; Half dL,dR; float pxl=0,pxr=0,driveAmt=0,progLev=0.8f,fxMod[5]={}; int nm=0,nl=0,dm=0;
 
     void rm(int i){ for(;i<nHeld-1;++i) heldN[i]=heldN[i+1]; --nHeld; }
     void kill(Voice& x){ x.active=x.held=x.pedal=false; for(auto&e:x.e){e.st=Env::IDLE;e.lv=0;} x.f1.reset(); x.f2.reset(); x.fresh=true; }
@@ -435,7 +461,7 @@ private:
             bool h=x.held||(x.pedal&&v[b+ePed]); if(!h) x.e[k].gate(false,s); x.e[k].run(dt,s,h); }
         if(x.e[0].st==Env::IDLE && !gate){ kill(x); return; }
         // modulation matrix
-        float N[80]={}; for(int m=0;m<12;++m){ int s=v[pM1+4*m],d=v[pM1+4*m+1]; if(d==0||d==73) continue; if(s==0&&v[pM1+4*m+3]==0) continue;
+        float N[80]={}; for(int m=0;m<12;++m){ int s=v[pM1+4*m],d=v[pM1+4*m+1]; if(d==0||d==73||s==0) continue; // measured: without a source the offset has no effect either
             float a=x.src(s,g)*v[pM1+4*m+2]*0.001f+v[pM1+4*m+3]*0.001f; N[d]+=a; }
         memcpy(x.dst,N,sizeof N);
         // pitch
@@ -443,8 +469,8 @@ private:
         float uni=x.uniPos*clampf(v[pUniDet]/100.f+D[26],0.f,1.f)*cal::kUnisonCents/100.f; float common=x.pitch-69.f+uni+12.f*(cal::kPitchFullOct*D[1]+cal::kPitchNarrowOct*D[79]);
         float wheel=(v[pWheelMode]==0||x.held)?g.wheel:0.f;
         for(int i=0;i<3;++i){ float p=common+12.f*v[pOct1+i]+v[pSemi1+i]+v[pFine1+i]*0.001f+wheel*v[pBend1+i]+12.f*(cal::kPitchFullOct*D[2+i]+cal::kPitchNarrowOct*D[5+i])+dr*x.drift[i]*cal::kDriftCents/100.f;
-            float inc=std::min(440.f*fastpow2(p/12.f)/sr,0.45f*24000.f/sr*1.0f); if(x.fresh) x.inc[i]=inc; x.dinc[i]=(inc-x.inc[i])/kCtl;
-            x.o[i].wave=v[pWave1+i]; x.o[i].shape=clampf(v[pShape1+i]/100.f+D[8+i],-1.f,1.f); }
+            float hz=440.f*fastpow2(p/12.f); while(hz>cal::kOscMaxHz) hz*=0.5f; float inc=hz/sr;  if(x.fresh) x.inc[i]=inc; x.dinc[i]=(inc-x.inc[i])/kCtl;
+            x.o[i].wave=v[pWave1+i]; x.o[i].shape=clampf(v[pShape1+i]/100.f+D[8+i],-1.f,1.f); x.o[i].setPitch(hz,sr); }
         // filters
         float ev=x.e[1].lv*x.e[1].vel; float kt=(x.pitch-60.f)/12.f;
         auto fcalc=[&](float base,float env,float key,float mod,int dk){ return freqHz(base)*fastpow2(env*ev*cal::kFilterEnvOct+key*kt+mod*cal::kFilterModOct+dr*x.drift[dk]*0.05f); };
@@ -455,15 +481,16 @@ private:
         // mixers
         float T[Voice::kA];
         for(int i=0;i<3;++i) T[Voice::A_L1+i]=1.f;
-        const int lv[6]={pLev1,pLev2,pLev3,pLevR,pLevX,pLevN}; const int ld[6]={12,13,14,15,17,16}; float L[6]; for(int i=0;i<6;++i) L[i]=cl01(v[lv[i]]/100.f+D[ld[i]]);
+        const int lv[6]={pLev1,pLev2,pLev3,pLevR,pLevX,pLevN}; const int ld[6]={12,13,14,15,17,16}; float L[6]; for(int i=0;i<6;++i) L[i]=level(cl01(v[lv[i]]/100.f+D[ld[i]]));
         auto bal=[&](int p,int d){ return clampf(v[p]/50.f+D[d],-1.f,1.f); };
         const int bp[5]={pBal1,pBal2,pBal3,pBalR,pBalN}; const int bd[5]={18,19,20,21,22}; const int li[5]={0,1,2,3,5};
         for(int i=0;i<5;++i){ float b=bal(bp[i],bd[i]); T[Voice::A_1a+i]=L[li[i]]*0.5f*(1-b); T[Voice::A_1b+i]=L[li[i]]*0.5f*(1+b); }
         float xb=clampf(v[pBalX]/100.f+D[23],-1.f,1.f); // centre: left to filter 1, right to filter 2
         T[Voice::A_XLa]=L[4]*(xb<=0?1.f:1.f-xb); T[Voice::A_XRa]=L[4]*(xb<0?-xb:0.f); T[Voice::A_XLb]=L[4]*(xb>0?xb:0.f); T[Voice::A_XRb]=L[4]*(xb>=0?1.f:1.f+xb);
-        T[Voice::A_LR]=T[Voice::A_LX]=T[Voice::A_LN]=1; T[Voice::A_F12]=cl01(v[pF1F2]/100.f+D[24]); T[Voice::A_FM]=cl01(v[pFmAmt]/1000.f+D[11]);
-        float amp=x.e[0].lv*x.e[0].vel*clampf(1.f+D[49],0.f,2.f)*clampf(1.f+D[52],0.f,2.f)*cal::kVoiceGain; float gp=clampf(D[51],-1.f,1.f);
-        auto pan=[&](int lvl,int dl,int pn,int dp,float sgn,int a){ float gl=cl01(v[lvl]/100.f+D[dl])*amp*sgn, p=clampf(v[pn]/100.f+D[dp]+gp,-1.f,1.f); T[a]=gl*std::min(1.f,1.f-p); T[a+1]=gl*std::min(1.f,1.f+p); };
+        T[Voice::A_LR]=T[Voice::A_LX]=T[Voice::A_LN]=1; T[Voice::A_F12]=level(cl01(v[pF1F2]/100.f+D[24])); T[Voice::A_FM]=cl01(v[pFmAmt]/1000.f+D[11]);
+        float amp=level(clampf(x.e[0].lv*x.e[0].vel*clampf(1.f+D[49],0.f,2.f)*clampf(1.f+D[52],0.f,2.f),0.f,1.2f))*cal::kVoiceGain; float gp=clampf(D[51],-1.f,1.f);
+        // measured: linear pan, -6 dB in the centre
+        auto pan=[&](int lvl,int dl,int pn,int dp,float sgn,int a){ float gl=level(cl01(v[lvl]/100.f+D[dl]))*amp*sgn, p=clampf(v[pn]/100.f+D[dp]+gp,-1.f,1.f); T[a]=gl*0.5f*(1.f-p); T[a+1]=gl*0.5f*(1.f+p); };
         pan(pPostF1,42,pPan1,45,v[pF1Pol]?-1.f:1.f,Voice::A_G1L); pan(pPostF2,43,pPan2,46,1.f,Voice::A_G2L); pan(pPostP,44,pPanP,47,1.f,Voice::A_GPL);
         for(int i=0;i<Voice::kA;++i){ if(x.fresh) x.A[i]=(i>=Voice::A_G1L&&i<=Voice::A_GPR)?0.f:T[i]; x.dA[i]=(T[i]-x.A[i])/kCtl; }
         x.fresh=false;
@@ -473,14 +500,14 @@ private:
         float* A=x.A; for(int i=0;i<Voice::kA;++i) A[i]+=x.dA[i]; for(int i=0;i<3;++i) x.inc[i]+=x.dinc[i];
         const int alg=v[pFmAlg]; const bool fm=A[Voice::A_FM]>1e-5f, lin=v[pFmType]==0; float fmA=A[Voice::A_FM];
         auto osc=[&](int i,float m,bool on,bool sy){ float inc=x.inc[i],pm=0; bool pmOn=false; if(on){ if(lin){ pm=m*fmA*cal::kFmIndex/(2*kPi); pmOn=true; } else inc=std::min(inc*fastpow2(m*fmA*cal::kFmExpOct),0.45f); }
-            return x.o[i].tick(inc,pm,pmOn,sy,x.wt1,v[pSyncHard]!=0); };
+            return x.o[i].finish(x.o[i].tick(inc,pm,pmOn,sy,x.wt1,v[pSyncHard]!=0),oscLp,on); };
         bool sync=!v[pSyncOff];
         float n1=osc(0, alg==1? 0.5f*(x.o2+x.o3) : x.o2, fm, false); x.wr1=x.o[0].wrapped; x.wt1=x.o[0].wrapT;
         x.o3=osc(2,0,false,sync&&v[pSyncTgt]&&x.wr1);
         x.o2=osc(1,x.o3,fm&&alg==0,sync&&x.wr1); x.o1=n1;
-        float ring=x.o1*x.o2, ns=0;
-        if(v[pLevN]||x.dst[16]!=0){ float w=x.rng.bi(); if(v[pNoise]) ns=w*0.8f; else { // Kellet pink
-            float*p=x.pk; p[0]=.99886f*p[0]+w*.0555179f; p[1]=.99332f*p[1]+w*.0750759f; p[2]=.969f*p[2]+w*.153852f; p[3]=.8665f*p[3]+w*.3104856f; p[4]=.55f*p[4]+w*.5329522f; p[5]=-.7616f*p[5]-w*.016898f; ns=(p[0]+p[1]+p[2]+p[3]+p[4]+p[5]+p[6]+w*.5362f)*.2f; p[6]=w*.115926f; } }
+        float ring=x.o1*x.o2*cal::kRingGain, ns=0;
+        if(v[pLevN]||x.dst[16]!=0){ float w=x.rng.bi(); if(v[pNoise]) ns=w*cal::kNoiseGain; else { // Kellet pink
+            float*p=x.pk; p[0]=.99886f*p[0]+w*.0555179f; p[1]=.99332f*p[1]+w*.0750759f; p[2]=.969f*p[2]+w*.153852f; p[3]=.8665f*p[3]+w*.3104856f; p[4]=.55f*p[4]+w*.5329522f; p[5]=-.7616f*p[5]-w*.016898f; ns=(p[0]+p[1]+p[2]+p[3]+p[4]+p[5]+p[6]+w*.5362f)*.364f; p[6]=w*.115926f; } }
         float a=x.o1*A[Voice::A_1a]+x.o2*A[Voice::A_2a]+x.o3*A[Voice::A_3a]+ring*A[Voice::A_Ra]+ns*A[Voice::A_Na]+xl*A[Voice::A_XLa]+xr*A[Voice::A_XRa];
         float b=x.o1*A[Voice::A_1b]+x.o2*A[Voice::A_2b]+x.o3*A[Voice::A_3b]+ring*A[Voice::A_Rb]+ns*A[Voice::A_Nb]+xl*A[Voice::A_XLb]+xr*A[Voice::A_XRb];
         float y1=x.f1.run(a+1e-18f,x.c1); float b2=b+y1*A[Voice::A_F12]; float y2=x.f2.run(b2+1e-18f,x.c2);

@@ -90,7 +90,7 @@ protected:
     void onNanoDisplay() override {
         const float s = getWidth() / W; scale(s, s); fontFace(NANOVG_DEJAVU_SANS_TTF);
         beginPath(); rect(0, 0, W, H); fillColor(paper); fill();
-        txt(14, 25, "KATION", 24, ink, ALIGN_LEFT | ALIGN_MIDDLE); txt(128, 28, "v0.1", 11, dim, ALIGN_LEFT | ALIGN_MIDDLE);
+        txt(14, 25, "KATION", 24, ink, ALIGN_LEFT | ALIGN_MIDDLE); txt(128, 28, "v0.2", 11, dim, ALIGN_LEFT | ALIGN_MIDDLE);
         beginPath(); roundedRect(226, 8, 288, 34, 4); fillColor(lcd); fill();
         char b[64]; if (bank.size()) snprintf(b, sizeof b, "%03d / %03d", cur + 1, (int)bank.size()); else snprintf(b, sizeof b, "Patch");
         txt(238, 25, b, 11, Color(lcdT, lcd, 0.35f), ALIGN_LEFT | ALIGN_MIDDLE); snprintf(b, sizeof b, "%s%s", pat.name().c_str(), dirty ? " *" : ""); clipTxt(318, 25, 190, b, 17, lcdT, ALIGN_LEFT | ALIGN_MIDDLE);

@@ -4,7 +4,7 @@ Software-Nachbau des Synthesizers Alesis Ion als Plugin. Das Plugin heißt **Kat
 
 ![Oberfläche von Kation](docs/oberflaeche.png)
 
-> **Stand v0.1:** spielbar, aber noch nicht am Original kalibriert. Filterkurven, Regelbereiche und Sättigung sind vorläufige Annahmen. Sie sind im Code mit `CAL` markiert.
+> **Stand v0.2:** Oszillatoren, Sync, FM, Pegel, Hüllkurven und LFO sind an einem echten Ion mit OS 1.06 kalibriert. Filterklang, Drive und Effekte sind noch Annahmen, im Code mit `CAL` markiert. Messwerte: [`messungen/2026-12-27`](messungen/2026-12-27/README.md)
 
 ## Was es kann
 
@@ -22,6 +22,7 @@ Es fehlen: Arpeggiator, Vocoder, Hall und Delay des Micron.
 | [`src`](src) | Klangkern (`Engine.h`) und Patchformat (`IonParams.h`), ohne Abhängigkeiten |
 | [`plugin`](plugin) | Plugin und Oberfläche |
 | [`messpaket`](messpaket) | Testpatches, MIDI-Sequenzen und Anleitung zum Vermessen des Originals |
+| [`messungen`](messungen) | Ergebnisse vom echten Gerät |
 | [`tools`](tools) | Offline-Renderer, Erzeugung und Auswertung der Messungen |
 | [`installer`](installer) | Installer für Windows (NSIS) und macOS (pkg) |
 | [`tests`](tests) | Prüfung von Patchformat und Klangkern |
@@ -59,21 +60,18 @@ Neue Version veröffentlichen: Nummer in `VERSION` ändern, dann unter [Releases
 
 ## Messen und kalibrieren
 
-1. [`messpaket/Anleitung.html`](messpaket/Anleitung.html) herunterladen, im Browser öffnen und die drei Teile aufnehmen.
-2. Aufnahme als WAV mit 48 kHz auswerten:
+Ein Audioeingang am Ion wird nicht gebraucht. Die Schritte stehen in [`messpaket/ANLEITUNG.txt`](messpaket/ANLEITUNG.txt). Auswerten mit Python, `numpy`, `scipy` und `ffmpeg`:
 
 ```sh
-make messpaket
-python3 tools/auswertung.py messpaket/segmente_A.json messpaket/pruef_A.wav aufnahme_A.wav ergebnis_A.json
+python3 tools/auswertung.py messpaket/segmente_B.json aufnahme_B.wav ergebnis_B.json
 ```
-
-Dafür braucht es Python mit `numpy` und `scipy`. Die Werte werden danach mit denen des eigenen Klangkerns verglichen, und die mit `CAL` markierten Stellen angepasst.
 
 ## Nächste Schritte
 
+- [x] Teil A und C aufgenommen: Oszillatoren, Pegel, Hüllkurven, LFO
+- [ ] Teil B: Filter
+- [ ] Teil D: Drive und Effekte
 - [ ] Eine Bank vom echten Ion einlesen und das Patchformat bestätigen
-- [ ] Teil A, B und C am Ion aufnehmen
-- [ ] Oszillatoren, Filter, Hüllkurven und Drive kalibrieren
 - [ ] Arpeggiator und Vocoder
 
 ## Rechtliches

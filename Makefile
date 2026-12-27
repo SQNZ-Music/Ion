@@ -24,9 +24,8 @@ test:
 	$(CXX) $(OPT) -o testlauf tests/test.cpp
 	./testlauf messpaket/Einzelpatches/*.syx
 
-# braucht python3 mit numpy
+# braucht python3
 messpaket: render
-	for p in A B C; do python3 tools/messpaket.py messpaket $$p || exit 1; done
-	python3 tools/anleitung.py messpaket
+	python3 tools/messpaket.py messpaket
 
 .PHONY: all plugin plugin-mac test messpaket

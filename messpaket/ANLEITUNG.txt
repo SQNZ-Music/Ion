@@ -1,0 +1,15 @@
+ION VERMESSEN - ohne Ext In
+
+Du brauchst nur MIDI zum Ion und seinen Audioausgang.
+
+1. Ion an MIDI-Kanal 1, nur Part A an. Raeder auf null.
+2. Lautstaerke am Ion und Eingangspegel am Interface so wie bei Teil A.
+   Zwischen Teil B und D nichts mehr verstellen.
+3. DAW: 48 kHz, 24 Bit, 120 BPM. MIDI-Datei auf die Spur zum Ion legen.
+   Keine Effekte, kein EQ, kein Low-Cut, nicht normalisieren.
+4. Von Anfang bis Ende aufnehmen. Es beginnt sofort mit einem Ton von 2 Sekunden.
+   Teil B dauert 5:33 min, Teil D 2:49 min.
+5. Leise abhoeren: Rauschen und pfeifende Filter.
+6. Je Teil eine eigene Datei als WAV oder FLAC exportieren.
+
+Die Testpatches gehen in den Edit-Speicher. Gespeicherte Programme bleiben unberuehrt.

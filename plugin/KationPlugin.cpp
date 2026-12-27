@@ -10,7 +10,7 @@ protected:
     const char* getDescription() const override { return "8-stimmiger virtuell-analoger Synthesizer"; }
     const char* getMaker() const override { return "Kation Audio"; }
     const char* getLicense() const override { return "Privat"; }
-    uint32_t getVersion() const override { return d_version(0, 1, 0); }
+    uint32_t getVersion() const override { return d_version(0, 2, 0); }
     void initAudioPort(bool input, uint32_t index, AudioPort& port) override {
         if (input) { port.hints = kAudioPortIsSidechain; port.groupId = kPortGroupStereo; port.name = index ? "Ext In R" : "Ext In L"; port.symbol = index ? "ext_r" : "ext_l"; }
         else { port.groupId = kPortGroupStereo; Plugin::initAudioPort(input, index, port); }

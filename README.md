@@ -48,6 +48,13 @@ make plugin   # Ergebnis liegt in bin/
 
 Unter Linux werden die Entwicklungspakete von OpenGL, X11, Xext, Xrandr und Xcursor gebraucht. GitHub baut bei jeder Änderung alle drei Systeme und prüft die Installer unter Windows und macOS.
 
+Mac-Installer auf dem eigenen Mac bauen (einmalig vorher `xcode-select --install`):
+
+```sh
+make plugin MACOS_UNIVERSAL=true
+installer/macos.sh "$(cat VERSION)" bin Kation-macOS.pkg
+```
+
 Neue Version veröffentlichen: Nummer in `VERSION` ändern, dann unter [Releases](https://github.com/SQNZ-Music/Ion/releases/new) einen passenden Tag wie `0.2.0` anlegen und veröffentlichen. Die Installer werden danach automatisch gebaut und angehängt.
 
 ## Messen und kalibrieren

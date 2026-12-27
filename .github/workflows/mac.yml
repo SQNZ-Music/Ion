@@ -1,12 +1,15 @@
 name: Mac
 # Eigener Ablauf, weil GitHub zeitweise keine Mac-Rechner zuteilt.
-# Erneut versuchen: Actions > Mac > Run workflow
+# Versucht es alle zwei Stunden erneut, bis das Mac-Paket an der Veroeffentlichung haengt.
+# Von Hand: Actions > Mac > Run workflow
 on:
   push:
     branches: [main]
   release:
     types: [published]
   workflow_dispatch:
+  schedule:
+    - cron: '23 */2 * * *'
 permissions:
   contents: read
 concurrency:
@@ -15,7 +18,29 @@ concurrency:
 env:
   PLUGINVAL: https://github.com/Tracktion/pluginval/releases/latest/download
 jobs:
+  noetig:
+    runs-on: ubuntu-latest
+    outputs:
+      bauen: ${{ steps.p.outputs.bauen }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          B=ja; V=$(cat VERSION)
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            B=nein # ohne Veroeffentlichung gibt es nichts nachzuholen
+            for T in "v$V" "$V"; do
+              gh release view "$T" >/dev/null 2>&1 || continue
+              gh release view "$T" --json assets --jq '.assets[].name' | grep -qx Kation-macOS.pkg || B=ja
+              break
+            done
+          fi
+          echo "bauen=$B" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
   macos:
+    needs: noetig
+    if: needs.noetig.outputs.bauen == 'ja'
     strategy: # mehrere Rechnertypen gleichzeitig anfragen, einer reicht
       fail-fast: false
       matrix:

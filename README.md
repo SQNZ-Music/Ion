@@ -51,7 +51,7 @@ Unter Linux werden die Entwicklungspakete von OpenGL, X11, Xext, Xrandr und Xcur
 Mac-Installer auf dem eigenen Mac bauen (einmalig vorher `xcode-select --install`):
 
 ```sh
-make plugin MACOS_UNIVERSAL=true
+make plugin-mac
 installer/macos.sh "$(cat VERSION)" bin Kation-macOS.pkg
 ```
 

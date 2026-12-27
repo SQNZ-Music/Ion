@@ -16,7 +16,13 @@ env:
   PLUGINVAL: https://github.com/Tracktion/pluginval/releases/latest/download
 jobs:
   macos:
-    runs-on: macos-15-intel # Apple-Silicon-Rechner sind oft ausgelastet; gebaut wird fuer beide
+    strategy: # mehrere Rechnertypen gleichzeitig anfragen, einer reicht
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -32,17 +38,8 @@ jobs:
           pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --skip-gui-tests --validate-in-process --timeout-ms 300000 --validate "$B" > pv.txt 2>&1 || { tail -60 pv.txt; exit 1; }
           tail -5 pv.txt
       - uses: actions/upload-artifact@v4
-        with: {name: Kation-macOS, path: Kation-macOS.pkg}
-
-  release:
-    needs: macos
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: {name: Kation-macOS}
+        with: {name: "Kation-macOS-${{ matrix.os }}", path: Kation-macOS.pkg}
       - run: installer/anhaengen.sh Kation-macOS.pkg
         env:
           GH_TOKEN: ${{ github.token }}
+

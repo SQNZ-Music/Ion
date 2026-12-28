@@ -38,6 +38,8 @@ def build(tag, title, S):
     S = [('Startton', dict(B, wave1=0, shape1=0), [(0, 69, 100, 2.0)], dict(kind='start'))] + S
     for i, (name, p, notes, info) in enumerate(S):
         s = patch(name, **p); ev.append((t, s)); open(f'{out}/Einzelpatches/{tag}{i:03d}_{name}.syx', 'wb').write(s)
+        if i == 0:  # am Anfang mehrfach senden: manche DAW verschluckt das erste SysEx oder startet erst bei Takt 2
+            ev += [(2.5, s), (4.5, s)]; t = 5.2
         t0 = t + .8; end = max(a + l for a, _, _, l in notes)
         for a, n, v, l in notes: ev += [(t0+a, bytes([0x90, n, v])), (t0+a+l, bytes([0x80, n, 64]))]
         segs.append(dict(i=i, name=name, patch=p, start=round(t0, 4), notes=notes, **info)); t = t0 + end + .2
@@ -78,3 +80,8 @@ for k in (1, 2, 3, 4, 5, 7):
     for m in (0, 100): D.append((f'{FX[k]} m{m}', dict(G, fx_type=k, fx_mix=m, fx_f=2 if k == 1 else 1), T(4.0), dict(kind='fx', f=k, mix=m)))
 D.append(('SlapBack Klick', dict(B, prog_lev=40, amp_sus=0, amp_dec=60, fx_type=7, fx_mix=0, fx_a=50, fx_b=50), T(2.0), dict(kind='fx', f=7, mix=-1)))
 build('D', 'Drive_Effekte', D)
+import base64
+f = lambda n: base64.b64encode(open(f'{out}/{n}', 'rb').read()).decode()
+h = open(here + '/sender.html', encoding='utf-8').read()
+h = h.replace('__B__', f('Teil_B_Filter.mid')).replace('__D__', f('Teil_D_Drive_Effekte.mid'))
+open(out + '/Ion_Sender.html', 'w', encoding='utf-8').write(h)

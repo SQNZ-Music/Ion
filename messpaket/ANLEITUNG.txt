@@ -7,9 +7,14 @@ Du brauchst nur MIDI zum Ion und seinen Audioausgang.
    Zwischen Teil B und D nichts mehr verstellen.
 3. DAW: 48 kHz, 24 Bit, 120 BPM. MIDI-Datei auf die Spur zum Ion legen.
    Keine Effekte, kein EQ, kein Low-Cut, nicht normalisieren.
-4. Von Anfang bis Ende aufnehmen. Es beginnt sofort mit einem Ton von 2 Sekunden.
-   Teil B dauert 5:33 min, Teil D 2:49 min.
+4. Von Anfang bis Ende aufnehmen. Nach 6 Sekunden kommt ein sauberer Ton von 2 Sekunden.
+   Teil B dauert 5:38 min, Teil D 2:54 min.
 5. Leise abhoeren: Rauschen und pfeifende Filter.
 6. Je Teil eine eigene Datei als WAV oder FLAC exportieren.
 
 Die Testpatches gehen in den Edit-Speicher. Gespeicherte Programme bleiben unberuehrt.
+
+OHNE DAW SENDEN
+Kommt das SysEx nicht an: Ion_Sender.html in Chrome oder Edge oeffnen. Die Seite schickt
+die Messung direkt an den Ion, die DAW nimmt nur noch auf. In der DAW vorher den
+MIDI-Ausgang zum Ion abschalten, sonst ist er unter Windows belegt.

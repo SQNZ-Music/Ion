@@ -60,9 +60,8 @@ Jeweils bei nur einer Einstellung gemessen (A, B, D = 50, C = 60). Der Verlauf �
 | Chorus | Verzögerung 6,9 bis 7,3 ms |
 | Slap Back | A in Millisekunden: 50,1 ms bei 50, Signal invertiert |
 
-## Offen
+## Nachtrag
 
-- mg, rp und jp liegen im Drive-Test (Teil D) 8 bis 11 dB unter dem Wert, den Teil B für dieselben Filter ergibt. Ursache unbekannt, Kation folgt Teil B.
-- Der Kontrollpatch „Leiter Bypass" und der Startton fehlen in Teil D.
-- Phase Warp; Attack und Release von Compressor und Limiter; Reglerverläufe der Effekte.
-- Der Bassverlust unter 200 Hz aus der Messung vom 27.12. tritt hier bei 131 Hz nicht auf und kam deshalb wahrscheinlich vom Aufnahmeweg.
+Die [Nachmessung](Nachmessung.md) klärt die offenen Punkte. Die abweichenden Pegel von mg, rp und jp in Teil D kamen von der Aufnahme: In Teil E stimmen sie mit Teil B überein. Phase Warp, Regelzeiten und Reglerverläufe der Effekte stehen ebenfalls dort.
+
+Der Bassverlust unter 200 Hz aus der Messung vom 27.12. tritt hier bei 131 Hz nicht auf und kam deshalb wahrscheinlich vom Aufnahmeweg.

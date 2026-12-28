@@ -4,7 +4,7 @@ Software-Nachbau des Synthesizers Alesis Ion als Plugin. Das Plugin heißt **Kat
 
 ![Oberfläche von Kation](docs/oberflaeche.png)
 
-> **Stand v0.3:** Oszillatoren, Filter, Drive, Hüllkurven und LFO sind an einem echten Ion mit OS 1.06 kalibriert, die Effekte an je einer Einstellung. Der Filter Phase Warp ist noch nicht nachgebildet. Messwerte: [27.12.](messungen/2026-12-27/README.md), [28.12.](messungen/2026-12-28/README.md)
+> **Stand v0.4:** Oszillatoren, Filter, Drive, Hüllkurven, LFO und Effekte sind an einem echten Ion mit OS 1.06 kalibriert. Nur der Phasenschieber im Theta Flanger ist noch angenähert. Messwerte: [27.12.](messungen/2026-12-27/README.md), [28.12.](messungen/2026-12-28/README.md), [Nachmessung](messungen/2026-12-28/Nachmessung.md)
 
 ## Was es kann
 
@@ -56,7 +56,7 @@ make plugin-mac
 installer/macos.sh "$(cat VERSION)" bin Kation-macOS.pkg
 ```
 
-Neue Version veröffentlichen: Nummer in `VERSION` ändern, dann unter [Releases](https://github.com/SQNZ-Music/Ion/releases/new) einen passenden Tag wie `0.3.0` anlegen und veröffentlichen. Die Installer werden danach automatisch gebaut und angehängt.
+Neue Version veröffentlichen: Nummer in `VERSION` ändern, dann unter [Releases](https://github.com/SQNZ-Music/Ion/releases/new) einen passenden Tag wie `0.4.0` anlegen und veröffentlichen. Die Installer werden danach automatisch gebaut und angehängt.
 
 ## Messen und kalibrieren
 
@@ -71,7 +71,7 @@ python3 tools/auswertung.py messpaket/segmente_B.json aufnahme_B.wav ergebnis_B.
 - [x] Teil A und C aufgenommen: Oszillatoren, Pegel, Hüllkurven, LFO
 - [x] Teil B: Filter
 - [x] Teil D: Drive und Effekte
-- [ ] Teil E: Nachmessung (Effekte, Phase Warp, Compressor und Limiter)
+- [x] Teil E: Nachmessung (Effekte, Phase Warp, Compressor und Limiter)
 - [ ] Eine Bank vom echten Ion einlesen und das Patchformat bestätigen
 - [ ] Arpeggiator und Vocoder
 

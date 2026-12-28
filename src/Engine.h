@@ -143,18 +143,18 @@ struct Ladder { // zero-delay 4-pole ladder, saturating input stage
     }
 };
 // Laws and constants below were fitted to recordings of an Ion (noise through every type).
-// Phase Warp is the exception, its structure is still a guess.
 struct Filter {
-    Ladder l1; Svf v[6]; float ap[8]={}, st[8]={}, fb=0, lpz=0;
+    Ladder l1; Svf v[6]; float ap[8][4]={}, st[8]={}, fb[4]={}, lpz=0; int apw=0;
     static constexpr int N=8192; std::array<float,N> buf; int w=0;
     Filter(){ reset(); }
-    void reset(){ l1.reset(); for(auto&q:v)q.reset(); for(float&q:ap)q=0; for(float&q:st)q=0; fb=lpz=0; buf.fill(0); w=0; }
+    void reset(){ l1.reset(); for(auto&q:v)q.reset(); memset(ap,0,sizeof ap); memset(fb,0,sizeof fb); for(float&q:st)q=0; lpz=0; buf.fill(0); w=0; }
     float delayRead(float d) const { d=clampf(d,1.f,N-3.f); int i=(int)d; float f=d-i; float a=buf[(w-i)&(N-1)], b=buf[(w-i-1)&(N-1)]; return a+f*(b-a); }
-    struct Co { int type; float g,G,k,r,fc,sr,gain,lp,d1,d2,d3,b2,b3; float fg[6],fk[6],fa[6]; int nf; };
+    struct Co { int type; float g,G,k,r,fc,sr,gain,lp,d1,d2,d3,b2,b3; float fg[6],fk[6],fa[6]; int nf, m; };
     static float gOf(float f,float sr){ return std::tan(kPi*clampf(f,8.f,sr*0.45f)/sr); }
     static float ip(float x,float a,float b,float c){ // log-frequency through the three measured cutoffs 212 Hz, 1 kHz, 4.4 kHz
         a=std::log2(a); b=std::log2(b); c=std::log2(c); return fastpow2(x<0.566f? b+(x-0.566f)*(b-a)/0.224f : b+(x-0.566f)*(c-b)/0.216f); }
 
+    static float apSr(float k,float sr){ if(std::fabs(sr-48000.f)<1.f) return k; float t=std::tan(std::min(1.5f,std::atan((1+k)/(1-k))*48000.f/sr)); return (t-1)/(t+1); } // all-pass coefficient measured at 48 kHz
     static void design(Co& c,int type,float fc,float res,float sr){
         c.type=type; float r=c.r=clampf(res,0.f,1.f); c.sr=sr; c.gain=1; c.nf=0; float k=0, m=1;
         float p=clampf(std::log(std::max(fc,20.f)/20.f)/6.907755f,0.f,1.02f), raw=p*1023.f; // position on the cutoff scale
@@ -168,7 +168,7 @@ struct Filter {
             case F_OPHP: k=0.7f*r+3.28f*r*r; m=0.394f+0.5f*r+0.11f*r*r; c.gain=1.27f*(1.f+k); break;
             case F_8VE: c.nf=2; for(int i=0;i<2;++i){ c.fg[i]=gOf(fc*(i?1.f:0.5f),sr); c.fk[i]=0.36f*std::pow(1.f-r,1.25f)+0.001f; } c.gain=1.58f; break;
             case F_6BP: c.nf=3; for(int i=0;i<3;++i){ c.fg[i]=gOf(fc*(i?1.358f-0.53f*r+0.15f*r*r:0.541f+0.6f*r-0.09f*r*r),sr); c.fk[i]=1.567f-1.04f*r; } c.gain=6.3f; break;
-            case F_WARP: k=0.97f*r; break;
+            case F_WARP: k=0.6f+0.3f*r; c.m=clampi((int)(sr/48000.f+0.5f),1,4); c.lp=apSr(std::min(0.f,-0.875f+0.00095f*raw),sr/c.m); break; // lp = all-pass coefficient
             case F_COMB1: case F_COMB2: { // two taps whose distances add up to 8.4 ms
                 float a=clampf((r-0.4f)*2.f,0.f,1.f); c.d1=(8.5f+0.2009f*raw)*sr/48000.f; c.d2=(393.6f-0.2018f*raw)*sr/48000.f; c.d3=c.d2+2.5f*sr/48000.f; c.b2=0.41f*(1.f-a); c.b3=-0.33f*a; k=0; break; }
             case F_COMB3: case F_COMB4: c.d1=std::max(1.f,(392.f-0.4255f*raw)*sr/48000.f); k=0.92f*r; c.lp=1.f-std::exp(-2*kPi*8000.f/sr); break;
@@ -193,7 +193,10 @@ struct Filter {
             case F_OBLP: v[0].runSat(x,c.g,c.k); return v[0].lp;
             case F_OBBP: v[0].runSat(x,c.g,c.k); return v[0].bp;
             case F_OBHP: v[0].runSat(x,c.g,c.k); return v[0].hp;
-            case F_RP: case F_JP: l1.run(x,c.G,c.k,cal::kLadderClip); return c.gain*l1.y[3];
+            case F_RP: { // measured: strong even harmonics from a rectifying input stage
+                float e=0.523f*(std::sqrt(x*x+0.02f)-0.1414f); lpz+=0.0005f*(e-lpz); l1.run(x+e-lpz,c.G,c.k,cal::kLadderClip);
+                float y=c.gain*l1.y[3], q=y/(y>0?1.24f:1.9f); q*=q; return y/std::sqrt(std::sqrt(1.f+q*q)); }
+            case F_JP: l1.run(x,c.G,c.k,cal::kLadderClip); return c.gain*l1.y[3];
             case F_TB: { Ladder&l=l1; float G=c.G,g1=1-G; float S=g1*(G*G*l.s[0]+G*l.s[1]+l.s[2]);
                 float u=(x-c.k*S)/(1+c.k*G*G*G); u=clampf(u,-cal::kLadderClip,cal::kLadderClip); float z=u;
                 for(int i=0;i<3;++i){ float q=(z-l.s[i])*G; l.y[i]=q+l.s[i]; l.s[i]=l.y[i]+q; z=l.y[i]; } return c.gain*z; }
@@ -203,8 +206,9 @@ struct Filter {
                 float A2=A*A; float z=(x-c.k*S)/(1.f+c.k*A2*A2); z=clampf(z,-cal::kLadderClip,cal::kLadderClip);
                 for(int i=0;i<4;++i){ float h=(z-l.s[i])*A; l.s[i]+=2.f*c.g*h; z=h; } return c.gain*z; }
             case F_8VE: case F_6BP: { float z=x; for(int i=0;i<c.nf;++i){ v[i].runSat(z,c.fg[i],c.fk[i]); z=v[i].bp; } return c.gain*z; }
-            case F_WARP: { float in=x+c.k*sat(fb), z=in, a=(c.g-1.f)/(c.g+1.f);
-                for(int i=0;i<8;++i){ float y=a*z+ap[i]; ap[i]=z-a*y; z=y; } fb=z; return 0.7f*(x+z); }
+            case F_WARP: { // dry + 8 equal all-passes with feedback, one 48 kHz sample late; c.m keeps the 48 kHz response when oversampled
+                int t=apw; if(++apw>=c.m) apw=0; float a=c.lp, z=x+c.k*fb[t];
+                for(int i=0;i<8;++i){ float y=a*z+ap[i][t]; ap[i][t]=z-a*y; z=y; } fb[t]=clampf(z,-24.f,24.f); return 0.375f*(x+z); }
             case F_COMB1: case F_COMB2: { buf[w=(w+1)&(N-1)]=x; float d=0.48f*delayRead(c.d1)+c.b2*delayRead(c.d2)+c.b3*delayRead(c.d3); return 1.02f*(c.type==F_COMB1?x+d:x-d); }
             case F_COMB3: case F_COMB4: { float d=delayRead(c.d1-1.f); lpz+=c.lp*(d-lpz); d=c.type==F_COMB3?lpz:-lpz; float y=x+c.k*d; buf[w=(w+1)&(N-1)]=sat(y*0.1f)*10.f; return y+d; }
             case F_FORM1: case F_FORM2: case F_FORM3: { float y=0; for(int i=0;i<c.nf;++i){ v[i].run(x,c.fg[i],c.fk[i]); y+=v[i].bp*c.fa[i]; } return y; }
@@ -283,19 +287,20 @@ struct Voice {
 
 // ------------------------------------------------------------------ drive (one per part)
 // Measured with a 130 Hz sine at five levels and drive 0, 50 and 100. Every type passes the signal
-// unchanged at 0. The attack and release times of the two compressors are still assumptions (CAL).
+// unchanged at 0. Attack and release times come from 20 dB level steps.
 struct Drive {
     float env=0,hpL=0,hpR=0,lpL=0,lpR=0;
     static float ip3(float a,float v0,float v50,float v100){ return a<0.5f? v0+(v50-v0)*2*a : v50+(v100-v50)*(2*a-1); }
     static float gainDb(bool lim,float amt,float lev){ // static curves, level in dB re one full-scale oscillator
         static const float X[5]={-20.6f,-13.9f,-7.8f,-3.5f,0.f};
-        static const float G[2][2][5]={{{12.f,10.7f,6.8f,5.2f,4.1f},{16.7f,12.7f,8.5f,6.6f,5.3f}},{{10.1f,5.5f,3.1f,2.f,1.4f},{10.7f,6.4f,3.8f,2.5f,1.7f}}};
+        static const float G[2][2][5]={{{11.2f,10.5f,6.8f,5.2f,4.1f},{15.3f,12.5f,8.5f,6.6f,5.3f}},{{9.f,5.5f,3.1f,2.f,1.4f},{10.2f,6.4f,3.8f,2.5f,1.7f}}};
         auto g=[&](int a){ const float* q=G[lim][a]; if(lev<=X[0]) return std::min(a?24.f:lim?14.f:12.f,q[0]+(q[0]-q[1])/6.7f*(X[0]-lev)); if(lev>=0) return q[4]-lev*(lim?0.6f:0.35f);
             int i=0; while(lev>X[i+1]) ++i; return q[i]+(q[i+1]-q[i])*(lev-X[i])/(X[i+1]-X[i]); };
         return ip3(amt,0.f,g(0),g(1)); }
     void run(float& l,float& r,int type,float amt,float sr){
         if(type==0) return; float x=l*4.f,y=r*4.f; // 1.0 = one oscillator at full level, centred
-        if(type<=2){ float in=std::max(std::fabs(x),std::fabs(y)); if(type==2) in*=in; float ca=1.f-std::exp(-1.f/(sr*0.004f)), cr=1.f-std::exp(-1.f/(sr*0.10f)); env+=(in>env?ca:cr)*(in-env);
+        if(type<=2){ float in=std::max(std::fabs(x),std::fabs(y)); if(type==2) in*=in;
+            float ca=1.f-std::exp(-1.f/(sr*(type==2?0.003f:0.035f))), cr=1.f-std::exp(-1.f/(sr*(type==2?0.007f:0.035f))); env+=(in>env?ca:cr)*(in-env);
             float e=type==2? std::sqrt(2.f*env) : env; float g=std::pow(10.f,0.05f*gainDb(type==2,amt,20.f*std::log10(e+1e-6f))); l*=g; r*=g; return; }
         // clean path plus or minus a saturated path
         float c,S,G,f=0; switch(type){
@@ -311,10 +316,13 @@ struct Drive {
 
 // ------------------------------------------------------------------ master effects (run at host rate)
 struct Fx {
-    static constexpr int N=32768; std::vector<float> bl,br; int w=0; float ph=0; float apL[64]={},apR[64]={}; float fbL=0,fbR=0;
+    static constexpr int N=32768; std::vector<float> bl,br; int w=0; float ph=0; float apL[4][64]={},apR[4][64]={}; float fL[4]={},fR[4]={},fbL=0,fbR=0; int pt=0;
     Fx():bl(N,0.f),br(N,0.f){}
-    void reset(){ std::fill(bl.begin(),bl.end(),0.f); std::fill(br.begin(),br.end(),0.f); memset(apL,0,sizeof apL); memset(apR,0,sizeof apR); fbL=fbR=0; }
+    void reset(){ std::fill(bl.begin(),bl.end(),0.f); std::fill(br.begin(),br.end(),0.f); memset(apL,0,sizeof apL); memset(apR,0,sizeof apR); memset(fL,0,sizeof fL); memset(fR,0,sizeof fR); fbL=fbR=0; }
     static float rd(const std::vector<float>& b,int w,float d){ d=clampf(d,1.f,N-3.f); int i=(int)d; float f=d-i; float a=b[(w-i)&(N-1)],c=b[(w-i-1)&(N-1)]; return a+f*(c-a); }
+    static float lim(float x){ return clampf(x,-8.f,8.f); }
+    static float lerp(float dry,float half,float wet,float m){ return m<0.5f? dry+2*m*(half-dry) : half+(2*m-1)*(wet-half); } // dry, both, wet
+    float fbs=0;
     void run(float& l,float& r,const int* v,float bpm,float sr,const float* mod){
         int type=v[pFxType]; if(type==0||type==6) return;
         float mix=clampf((v[pFxMix]+100)/200.f+mod[4],0,1), a=v[pFxA]/100.f+mod[0], b=clampf(v[pFxB]/100.f+mod[1],0.f,1.f), dep=clampf(v[pFxD]/100.f+mod[3],0.f,1.f);
@@ -324,18 +332,27 @@ struct Fx {
         ph+=rate/sr; if(ph>=1) ph-=1; float ph2=ph+0.25f; if(ph2>=1) ph2-=1;
         auto lf=[&](float p){ return v[pFxE]==0? std::sin(2*kPi*p) : 1.f-4.f*std::fabs(p-0.5f); };
         float m1=lf(ph),m2=lf(ph2); a=clampf(a,-0.97f,0.97f); float wl=l,wr=r;
-        auto phaser=[&](int st,float fcL,float fcR){ auto one=[&](float x,float* z,float& fb,float fc){ float t=std::tan(kPi*clampf(fc,20.f,sr*0.45f)/sr),k=(t-1)/(t+1); float y=x+a*sat(fb);
-                for(int i=0;i<st;++i){ float q=k*y+z[i]; z[i]=y-k*q; y=q; } fb=y; return y; }; wl=one(l,apL,fbL,fcL); wr=one(r,apR,fbR,fcR); };
-        float base=520.f*std::pow(100.f,b); // measured at one setting: 5.2 kHz at 50, +-0.4 octaves at depth 50
-        if(type==1){ static const int st[6]={4,8,16,32,48,64}; phaser(st[clampi(v[pFxF],0,5)],base*fastpow2(0.8f*dep*m1),base*fastpow2(0.8f*dep*m2)); }
-        else if(type==2) phaser(16,1.08f*base*fastpow2(0.8f*dep*m1),1.08f*base*fastpow2(0.8f*dep*m2));
-        else { w=(w+1)&(N-1); float ms=sr*0.001f;
-            if(type==3) { float k=a; a=0; phaser(32,base*fastpow2(dep*m1),base*fastpow2(dep*m2)); a=k; bl[w]=wl+a*fbL; br[w]=wr+a*fbR; float d=0.1f+9.f*b; wl=rd(bl,w,ms*(d*(1+0.48f*dep*m1))); wr=rd(br,w,ms*(d*(1+0.48f*dep*m2))); fbL=sat(wl); fbR=sat(wr); }
-            else if(type==4){ bl[w]=l+a*sat(fbL); br[w]=r+a*sat(fbR); float d=0.1f+9.8f*b; // measured: moving tap minus a fixed tap, both around 5 ms at 50
-                float x1=rd(bl,w,ms*d*(1+0.47f*dep*m1)), y1=rd(br,w,ms*d*(1+0.47f*dep*m2)); fbL=x1; fbR=y1; wl=x1-rd(bl,w,ms*d); wr=y1-rd(br,w,ms*d); }
-            else if(type==5){ bl[w]=l+a*sat(fbL); br[w]=r+a*sat(fbR); float d=0.3f+13.6f*b; wl=rd(bl,w,ms*(d+0.42f*dep*m1)); wr=rd(br,w,ms*(d+0.42f*dep*m2)); fbL=wl; fbR=wr; } // measured: 7.1 ms at 50
-            else { float d=clampf((float)v[pFxA],1.f,80.f), g=0.7f*clampf(v[pFxB]/100.f,0.f,1.f); wl=-rd(bl,w,ms*d); wr=-rd(br,w,ms*d); bl[w]=l+g*wl; br[w]=r+g*wr; } // measured: A in ms, inverted
-        }
+        // Measured with modulation off at B = 0, 25, 50, 75, 100 and A = -90, 0, 50, 90 plus full depth.
+        // Phasers: equal all-passes, coefficient linear in B and in the LFO.
+        auto stages=[&](float x,float* z,int st,float k){ for(int i=0;i<st;++i){ float y=k*x+z[i]; z[i]=x-k*y; x=y; } return x; };
+        int pm=clampi((int)(sr/48000.f+0.5f),1,4); if(++pt>=pm) pt=0; float ps=sr/pm; // all-passes keep their 48 kHz response at any rate
+        float k0=-0.054f-0.868f*b, kL=Filter::apSr(clampf(k0+0.21f*dep*m1,-0.985f,0.3f),ps), kR=Filter::apSr(clampf(k0+0.21f*dep*m2,-0.985f,0.3f),ps);
+        if(type==1){ static const int st[6]={4,8,16,32,48,64}; int n=st[clampi(v[pFxF],0,5)]; float q=0.1f+0.36f*a; // feedback goes around dry and wet
+            float ul=l+q*fL[pt], ur=r+q*fR[pt], pl=lim(stages(ul,apL[pt],n,kL)), pr=lim(stages(ur,apR[pt],n,kR)); fL[pt]=pl; fR[pt]=pr; l=lerp(l,0.5f*(ul+pl),pl,mix); r=lerp(r,0.5f*(ur+pr),pr,mix); return; }
+        if(type==2){ float t=a<0?-a/0.9f:0.f, q= a<0? 0.25f-0.5f*t : 0.25f+0.4f*a, d=1.22f-0.96f*t, g=1.04f+0.76f*t;
+            float pl=lim(stages(l+q*fL[pt],apL[pt],16,kL)), pr=lim(stages(r+q*fR[pt],apR[pt],16,kR)); fL[pt]=pl; fR[pt]=pr; l=lerp(l,0.5f*(d*l+g*pl),g*pl,mix); r=lerp(r,0.5f*(d*r+g*pr),g*pr,mix); return; }
+        w=(w+1)&(N-1); float ms=sr*0.001f;
+        if(type==3){ // Theta Flanger: one tap of 9.24 ms at B = 100. The phase shifter inside it is only approximated.
+            float x1=l+0.75f*a*fbL, y1=r+0.75f*a*fbR; bl[w]=lim(stages(x1,apL[pt],4,Filter::apSr(-0.8f+0.05f*m1,ps))); br[w]=lim(stages(y1,apR[pt],4,Filter::apSr(-0.8f+0.05f*m2,ps))); float d=0.02f+9.2f*b;
+            fbL=rd(bl,w,ms*(d+2.2f*dep*m1)); fbR=rd(br,w,ms*(d+2.2f*dep*m2)); wl=0.85f*l+0.75f*fbL; wr=0.85f*r+0.75f*fbR; }
+        else if(type==4){ // Thru Zero: moving tap minus a tap fixed at 5 ms
+            bl[w]=lim(l+0.25f*a*fbL); br[w]=lim(r+0.25f*a*fbR); float d=0.02f+9.9f*b;
+            float x1=rd(bl,w,ms*(d+2.2f*dep*m1)), y1=rd(br,w,ms*(d+2.2f*dep*m2)); fbL=x1; fbR=y1; wl=x1-rd(bl,w,ms*5.004f); wr=y1-rd(br,w,ms*5.004f); }
+        else if(type==5){ // Chorus: three taps, the LFO only lengthens them
+            bl[w]=lim(l+0.2f*a*fbL); br[w]=lim(r+0.2f*a*fbR); float d=4.583f+4.57f*b;
+            auto taps=[&](const std::vector<float>& q,float m){ float e=0.417f*dep*(1+m); fbs=rd(q,w,ms*(d+e)); return 0.42f*(0.42f*rd(q,w,ms*(0.9045f*d+2.5f*e))+fbs+0.48f*rd(q,w,ms*(1.0455f*d+0.25f*e))); };
+            wl=0.85f*l+taps(bl,m1); fbL=fbs; wr=0.85f*r+taps(br,m2); fbR=fbs; }
+        else { float d=clampf((float)v[pFxA],1.f,80.f)*1.0025f, g=0.98f*clampf(v[pFxB]/100.f,0.f,1.f); wl=-rd(bl,w,ms*d); wr=-rd(br,w,ms*d); bl[w]=lim(l+g*wl); br[w]=lim(r+g*wr); } // Slap Back: A in ms, inverted
         l+=mix*(wl-l); r+=mix*(wr-r);
     }
 };

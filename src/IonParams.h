@@ -22,7 +22,11 @@ struct Param {
 #define IT_ONOFF "On|Off"
 #define IT_OFFON "Off|On"
 #define IT_WAVE "Sine|Tri/Saw|Pulse"
-#define IT_FILT "Bypass|mg 4-pole LP|ob 2-pole LP|ob 2-pole BP|ob 2-pole HP|rp 4-pole LP|tb 3-pole LP|jp 4-pole LP|8-pole LP|op 4-pole HP|8ve dual BP|6-pole BP|Phase Warp|Comb 1|Comb 2|Comb 3|Comb 4|Formant 1|Formant 2|Formant 3|Band Limit"
+// Order as stored in the patch, confirmed by measurement: the filters added with OS 1.03 come last.
+// The menu of the instrument sorts them differently.
+#define IT_FILT "Bypass|mg 4-pole LP|ob 2-pole LP|ob 2-pole BP|ob 2-pole HP|rp 4-pole LP|tb 3-pole LP|jp 4-pole LP|8-pole LP|8ve dual BP|6-pole BP|Phase Warp|Comb 1|Comb 2|Formant 1|Formant 2|Formant 3|Band Limit|op 4-pole HP|Comb 3|Comb 4"
+enum FilterModel : uint8_t { F_BYPASS,F_MG,F_OBLP,F_OBBP,F_OBHP,F_RP,F_TB,F_JP,F_8POLE,F_OPHP,F_8VE,F_6BP,F_WARP,F_COMB1,F_COMB2,F_COMB3,F_COMB4,F_FORM1,F_FORM2,F_FORM3,F_BAND };
+static const uint8_t kFilterModel[21]={F_BYPASS,F_MG,F_OBLP,F_OBBP,F_OBHP,F_RP,F_TB,F_JP,F_8POLE,F_8VE,F_6BP,F_WARP,F_COMB1,F_COMB2,F_FORM1,F_FORM2,F_FORM3,F_BAND,F_OPHP,F_COMB3,F_COMB4};
 #define IT_SLOPE "Linear|Exp +|Exp -"
 #define IT_LOOP "Decay|Zero|Hold|Off"
 #define IT_RESET "Mono|Poly|Key Mono|Key Poly|Arp Mono|Leg Mono|Leg Poly"

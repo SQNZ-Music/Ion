@@ -4,7 +4,7 @@ Software-Nachbau des Synthesizers Alesis Ion als Plugin. Das Plugin heißt **Kat
 
 ![Oberfläche von Kation](docs/oberflaeche.png)
 
-> **Stand v0.2:** Oszillatoren, Sync, FM, Pegel, Hüllkurven und LFO sind an einem echten Ion mit OS 1.06 kalibriert. Filterklang, Drive und Effekte sind noch Annahmen, im Code mit `CAL` markiert. Messwerte: [`messungen/2026-12-27`](messungen/2026-12-27/README.md)
+> **Stand v0.3:** Oszillatoren, Filter, Drive, Hüllkurven und LFO sind an einem echten Ion mit OS 1.06 kalibriert, die Effekte an je einer Einstellung. Der Filter Phase Warp ist noch nicht nachgebildet. Messwerte: [27.12.](messungen/2026-12-27/README.md), [28.12.](messungen/2026-12-28/README.md)
 
 ## Was es kann
 
@@ -56,7 +56,7 @@ make plugin-mac
 installer/macos.sh "$(cat VERSION)" bin Kation-macOS.pkg
 ```
 
-Neue Version veröffentlichen: Nummer in `VERSION` ändern, dann unter [Releases](https://github.com/SQNZ-Music/Ion/releases/new) einen passenden Tag wie `0.2.0` anlegen und veröffentlichen. Die Installer werden danach automatisch gebaut und angehängt.
+Neue Version veröffentlichen: Nummer in `VERSION` ändern, dann unter [Releases](https://github.com/SQNZ-Music/Ion/releases/new) einen passenden Tag wie `0.3.0` anlegen und veröffentlichen. Die Installer werden danach automatisch gebaut und angehängt.
 
 ## Messen und kalibrieren
 
@@ -69,8 +69,8 @@ python3 tools/auswertung.py messpaket/segmente_B.json aufnahme_B.wav ergebnis_B.
 ## Nächste Schritte
 
 - [x] Teil A und C aufgenommen: Oszillatoren, Pegel, Hüllkurven, LFO
-- [ ] Teil B: Filter
-- [ ] Teil D: Drive und Effekte
+- [x] Teil B: Filter
+- [x] Teil D: Drive und Effekte
 - [ ] Eine Bank vom echten Ion einlesen und das Patchformat bestätigen
 - [ ] Arpeggiator und Vocoder
 

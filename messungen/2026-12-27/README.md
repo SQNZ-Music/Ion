@@ -25,4 +25,4 @@ Alesis Ion, OS 1.06, 48 kHz / 24 Bit. Die Aufnahme enthält Teil A (Beginn bei �
 | Unison Detune 100 | 8 Stimmen gleichmäßig von −100 bis +100 Cent |
 | Filterfrequenz | `20 Hz · 1000^(x/1023)`, mg-Filter pfeift nach oben hin zu hoch (+7,7 % bei 5 kHz) |
 
-Offen: Die Aufnahme verliert unter 200 Hz Pegel (−3 dB bei 100 Hz, −7 dB bei 33 Hz). Ob das vom Gerät oder vom Aufnahmeweg kommt, ist nicht geklärt und im Klangkern nicht nachgebildet.
+Hinweis: Die Aufnahme verliert unter 200 Hz Pegel (−3 dB bei 100 Hz, −7 dB bei 33 Hz). Laut der Messung vom 28.12. kam das wahrscheinlich vom Aufnahmeweg.

@@ -31,7 +31,7 @@ B = dict(type1=0, amp_vel=0, amp_dec=0, amp_rel=20, uni_off=1, porta_off=1, drif
 N = dict(B, lev1=0, levn=100, noise=1)                                                     # weisses Rauschen
 V = dict(B, wave1=0, shape1=0, lev1=0, m1_src=1, m1_dst=12, m1_lev=1000)                   # Sinus, Pegel ueber Velocity
 LAD = [(k*.45, 48, v, .4) for k, v in enumerate((16, 40, 64, 90, 110, 127))]
-FT = ['Bypass', 'mg4lp', 'ob2lp', 'ob2bp', 'ob2hp', 'rp4lp', 'tb3lp', 'jp4lp', '8pole', 'op4hp', '8vedual', '6polebp', 'warp', 'comb1', 'comb2', 'comb3', 'comb4', 'form1', 'form2', 'form3', 'bandlim']
+FT = ['Bypass', 'mg4lp', 'ob2lp', 'ob2bp', 'ob2hp', 'rp4lp', 'tb3lp', 'jp4lp', '8pole', '8vedual', '6polebp', 'warp', 'comb1', 'comb2', 'form1', 'form2', 'form3', 'bandlim', 'op4hp', 'comb3', 'comb4']
 
 def build(tag, title, S):
     ev, segs, t = [], [], .1

@@ -90,7 +90,7 @@ protected:
     void onNanoDisplay() override {
         const float s = getWidth() / W; scale(s, s); fontFace(NANOVG_DEJAVU_SANS_TTF);
         beginPath(); rect(0, 0, W, H); fillColor(paper); fill();
-        txt(14, 25, "KATION", 24, ink, ALIGN_LEFT | ALIGN_MIDDLE); txt(128, 28, "v0.2", 11, dim, ALIGN_LEFT | ALIGN_MIDDLE);
+        txt(14, 25, "KATION", 24, ink, ALIGN_LEFT | ALIGN_MIDDLE); txt(128, 28, "v0.3", 11, dim, ALIGN_LEFT | ALIGN_MIDDLE);
         beginPath(); roundedRect(226, 8, 288, 34, 4); fillColor(lcd); fill();
         char b[64]; if (bank.size()) snprintf(b, sizeof b, "%03d / %03d", cur + 1, (int)bank.size()); else snprintf(b, sizeof b, "Patch");
         txt(238, 25, b, 11, Color(lcdT, lcd, 0.35f), ALIGN_LEFT | ALIGN_MIDDLE); snprintf(b, sizeof b, "%s%s", pat.name().c_str(), dirty ? " *" : ""); clipTxt(318, 25, 190, b, 17, lcdT, ALIGN_LEFT | ALIGN_MIDDLE);
@@ -117,7 +117,7 @@ protected:
             else clipTxt(c.x + 5, c.y + c.h / 2 + 0.5f, c.w - 8, d.c_str(), 10, off ? dim : ink, ALIGN_LEFT | ALIGN_MIDDLE); }
     }
     void drawFilter(float x, float y, float w, float h, int i) { // sketch of the response, not a measurement
-        beginPath(); rect(x, y + 8, w, h); fillColor(lcd); fill(); save(); intersectScissor(x, y + 8, w, h); int ty = pat.v[pFType1 + i]; float fc = i && pat.v[pF2Mode] ? pat.v[pFreq1] / 1023.f + pat.v[pF2Ofs] / 997.f : pat.v[pFreq1 + i] / 1023.f, r = pat.v[pRes1 + i] / 100.f;
+        beginPath(); rect(x, y + 8, w, h); fillColor(lcd); fill(); save(); intersectScissor(x, y + 8, w, h); int ty = kFilterModel[pat.v[pFType1 + i]]; float fc = i && pat.v[pF2Mode] ? pat.v[pFreq1] / 1023.f + pat.v[pF2Ofs] / 997.f : pat.v[pFreq1 + i] / 1023.f, r = pat.v[pRes1 + i] / 100.f;
         beginPath(); for (int k = 0; k <= 100; ++k) { float u = k / 100.f, o = (u - fc) * 9.966f, g = 0; float f = std::exp2(o); auto lp = [&](int n) { return -10 * std::log10(1 + std::pow(f, 2.f * n)); }; auto hp = [&](int n) { return -10 * std::log10(1 + std::pow(f, -2.f * n)); }; float pk = 20 * r * std::exp(-o * o * 14);
             switch (ty) { case 0: break; case 1: case 5: case 7: g = lp(4) + pk - 8 * r * (ty != 7) * (o < 0); break; case 2: g = lp(2) + pk; break; case 6: g = lp(3) + pk - 8 * r * (o < 0); break; case 8: g = lp(8) + pk; break; case 4: g = hp(2) + pk; break; case 9: g = hp(4) + pk; break;
                 case 3: g = -20 * std::log10(1 + std::fabs(f - 1 / f) * (1 + 3 * r)) + pk * 0.5f; break; case 11: g = -40 * std::log10(1 + std::fabs(f - 1 / f) * (0.7f + 2 * r)); break; case 10: { float f2 = f / 2; g = 10 * std::log10(1 / (1 + 6 * (f - 1 / f) * (f - 1 / f)) + 1 / (1 + 6 * (f2 - 1 / f2) * (f2 - 1 / f2))); break; }

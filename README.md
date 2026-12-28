@@ -71,6 +71,7 @@ python3 tools/auswertung.py messpaket/segmente_B.json aufnahme_B.wav ergebnis_B.
 - [x] Teil A und C aufgenommen: Oszillatoren, Pegel, Hüllkurven, LFO
 - [x] Teil B: Filter
 - [x] Teil D: Drive und Effekte
+- [ ] Teil E: Nachmessung (Effekte, Phase Warp, Compressor und Limiter)
 - [ ] Eine Bank vom echten Ion einlesen und das Patchformat bestätigen
 - [ ] Arpeggiator und Vocoder
 

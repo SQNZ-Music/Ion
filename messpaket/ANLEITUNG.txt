@@ -1,20 +1,26 @@
 ION VERMESSEN - ohne Ext In
 
-Du brauchst nur MIDI zum Ion und seinen Audioausgang.
+Teil B und D sind schon gemessen. Jetzt fehlt nur Teil E (5:50 min).
 
-1. Ion an MIDI-Kanal 1, nur Part A an. Raeder auf null.
-2. Lautstaerke am Ion und Eingangspegel am Interface so wie bei Teil A.
-   Zwischen Teil B und D nichts mehr verstellen.
-3. DAW: 48 kHz, 24 Bit, 120 BPM. MIDI-Datei auf die Spur zum Ion legen.
-   Keine Effekte, kein EQ, kein Low-Cut, nicht normalisieren.
-4. Von Anfang bis Ende aufnehmen. Nach 6 Sekunden kommt ein sauberer Ton von 2 Sekunden.
-   Teil B dauert 5:38 min, Teil D 2:54 min.
-5. Leise abhoeren: Rauschen und pfeifende Filter.
-6. Je Teil eine eigene Datei als WAV oder FLAC exportieren.
+1. VORBEREITEN
+   Ion an MIDI-Kanal 1, nur Part A an. Raeder auf null.
+   Gesamtlautstaerke am Ion ganz auf. Beide Ausgaenge an Eingang 1 und 2 des Interfaces.
+   DAW: 48 kHz, 24 Bit, 120 BPM. Keine Effekte, kein EQ, kein Low-Cut, nicht normalisieren.
+
+2. PEGEL
+   Pegelton spielen (Knopf in Ion_Sender.html oder Teil_P_Pegelton.mid). Der Ton dauert 12 Sekunden.
+   Beide Eingaenge so einstellen, dass er bei etwa -18 dB liegt, links und rechts gleich.
+   Manche Testklaenge sind deutlich lauter als dieser Ton, deshalb nicht hoeher gehen.
+   Danach nichts mehr verstellen, auch waehrend der Aufnahme nicht.
+
+3. AUFNEHMEN
+   Aufnahme starten, dann Teil E senden: in Ion_Sender.html (Chrome oder Edge) oder
+   Teil_E_Nachmessung.mid auf die Spur zum Ion legen. Nicht beides gleichzeitig.
+   Wer den Sender benutzt, schaltet in der DAW vorher den MIDI-Ausgang zum Ion ab.
+   Leise abhoeren: Rauschen und laute Resonanzen.
+   Am Anfang und am Ende kommt derselbe saubere Ton von 2 Sekunden.
+
+4. EXPORTIEREN
+   Eine Stereo-Datei als WAV oder FLAC, 48 kHz / 24 Bit.
 
 Die Testpatches gehen in den Edit-Speicher. Gespeicherte Programme bleiben unberuehrt.
-
-OHNE DAW SENDEN
-Kommt das SysEx nicht an: Ion_Sender.html in Chrome oder Edge oeffnen. Die Seite schickt
-die Messung direkt an den Ion, die DAW nimmt nur noch auf. In der DAW vorher den
-MIDI-Ausgang zum Ion abschalten, sonst ist er unter Windows belegt.

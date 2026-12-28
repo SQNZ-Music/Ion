@@ -33,14 +33,14 @@ V = dict(B, wave1=0, shape1=0, lev1=0, m1_src=1, m1_dst=12, m1_lev=1000)        
 LAD = [(k*.45, 48, v, .4) for k, v in enumerate((16, 40, 64, 90, 110, 127))]
 FT = ['Bypass', 'mg4lp', 'ob2lp', 'ob2bp', 'ob2hp', 'rp4lp', 'tb3lp', 'jp4lp', '8pole', '8vedual', '6polebp', 'warp', 'comb1', 'comb2', 'form1', 'form2', 'form3', 'bandlim', 'op4hp', 'comb3', 'comb4']
 
-def build(tag, title, S):
+def build(tag, title, S, gap=.8, start=2.0):
     ev, segs, t = [], [], .1
-    S = [('Startton', dict(B, wave1=0, shape1=0), [(0, 69, 100, 2.0)], dict(kind='start'))] + S
+    S = [('Startton', dict(B, wave1=0, shape1=0), [(0, 69, 100, start)], dict(kind='start'))] + S
     for i, (name, p, notes, info) in enumerate(S):
         s = patch(name, **p); ev.append((t, s)); open(f'{out}/Einzelpatches/{tag}{i:03d}_{name}.syx', 'wb').write(s)
         if i == 0:  # am Anfang mehrfach senden: manche DAW verschluckt das erste SysEx oder startet erst bei Takt 2
             ev += [(2.5, s), (4.5, s)]; t = 5.2
-        t0 = t + .8; end = max(a + l for a, _, _, l in notes)
+        t0 = t + gap; end = max(a + l for a, _, _, l in notes)
         for a, n, v, l in notes: ev += [(t0+a, bytes([0x90, n, v])), (t0+a+l, bytes([0x80, n, 64]))]
         segs.append(dict(i=i, name=name, patch=p, start=round(t0, 4), notes=notes, **info)); t = t0 + end + .2
     def vl(n):
@@ -80,8 +80,45 @@ for k in (1, 2, 3, 4, 5, 7):
     for m in (0, 100): D.append((f'{FX[k]} m{m}', dict(G, fx_type=k, fx_mix=m, fx_f=2 if k == 1 else 1), T(4.0), dict(kind='fx', f=k, mix=m)))
 D.append(('SlapBack Klick', dict(B, prog_lev=40, amp_sus=0, amp_dec=60, fx_type=7, fx_mix=0, fx_a=50, fx_b=50), T(2.0), dict(kind='fx', f=7, mix=-1)))
 build('D', 'Drive_Effekte', D)
+
+# Teil E: Nachmessung. Nach einem Patch spielt der Ion die erste Note rund 0,35 s zu spaet, daher laengere Pausen.
+S = lambda l: [(0, 48, 100, l)]
+X = []
+for f in (1, 5, 7, 2):                                                                     # warum mg, rp, jp in Teil D leiser waren
+    q = dict(type1=f, freq1=400, prog_lev=50); O = dict(B, wave1=0, shape1=0, lev1=100)
+    for r in (0, 60): X.append((f'{FT[f]} fest r{r}', dict(O, **q, res1=r), S(1.2), dict(kind='tone', f=f, res=r, fix=1)))
+    X.append((f'{FT[f]} velo r60', dict(V, **q, res1=60), [(0, 48, 127, .8), (1.0, 48, 64, .6), (1.8, 48, 127, .6)], dict(kind='tone', f=f, res=60, fix=0)))
+    X.append((f'{FT[f]} noise r60', dict(N, **dict(q, prog_lev=100), res1=60), T(1.8), dict(kind='noise', f=f, res=60, cut=400)))
+X.append(('Bypass fest', dict(B, wave1=0, shape1=0, lev1=100, prog_lev=50), S(1.2), dict(kind='tone', f=0, res=0, fix=1)))
+X.append(('Bypass noise', dict(N, prog_lev=50), T(3.0), dict(kind='noise', f=0, res=0, cut=0)))
+for c, r in ((579, 0), (579, 25), (579, 50), (579, 75), (579, 100), (100, 50), (350, 0), (350, 50), (350, 100), (800, 0), (800, 50), (800, 100), (950, 50)):
+    X.append((f'warp f{c} r{r}', dict(N, type1=11, freq1=c, res1=r, prog_lev=40), T(2.0), dict(kind='noise', f=11, res=r, cut=c)))
+# Pegelsprung um 20 dB durch LFO-Rechteck mit etwa 0,7 Hz: Attack und Release
+P = dict(B, wave1=0, shape1=0, lev1=67, m1_src=18, m1_dst=12, m1_lev=330, lfo1_rate=377, lfo1_reset=1, prog_lev=30)
+X.append(('Sprung Bypass', P, [(0, 72, 100, 3.2)], dict(kind='step', f=0, amt=0)))
+for k in (1, 2):
+    for a in (25, 50, 100): X.append((f'{DN[k]} Sprung{a}', dict(P, drive_type=k, drive=a), [(0, 72, 100, 3.2)], dict(kind='step', f=k, amt=a)))
+FXN = dict(N, prog_lev=60, fx_mix=0, fx_a=0, fx_b=50, fx_c=60, fx_d=0, fx_e=1, fx_f=1, fx_g=1)
+def fx(k, l=1.8, **kw):
+    q = dict(FXN, fx_type=k); q.update(fx_f=2 if k == 1 else 1); q.update(kw)
+    X.append((FX[k][:7] + ' ' + ''.join(f'{a[3]}{v}' for a, v in kw.items()), q, T(l), dict(kind='fx', f=k, set={a: q[a] for a in q if a[:3] == 'fx_'})))
+for k in (1, 2, 3, 4, 5):
+    for b in (0, 25, 50, 75, 100): fx(k, fx_b=b)                                           # Regler B, Modulation aus
+    for a in (-90, 50, 90): fx(k, fx_a=a)                                                # Feedback
+    fx(k, 3.6, fx_d=100, fx_c=90)                                                          # voller Hub
+for v in (0, 1, 3, 4, 5): fx(1, fx_f=v)                                                    # Stufenzahl Super Phaser
+for c in (40, 75, 110): fx(5, 4.0, fx_d=100, fx_c=c)                                       # LFO-Tempo
+K = dict(B, prog_lev=60, lev1=100, amp_sus=0, amp_dec=60, fx_type=7, fx_mix=0, fx_f=1, fx_g=1)
+for a, b in ((20, 0), (20, 50), (20, 100), (80, 50), (1, 50)):
+    X.append((f'Slap a{a} b{b}', dict(K, fx_a=a, fx_b=b), T(1.6), dict(kind='slap', f=7, a=a, b=b)))
+X.append(('Endton', dict(B, wave1=0, shape1=0), [(0, 69, 100, 2.0)], dict(kind='start')))
+B0 = B; B = dict(B, prog_lev=50)                                                            # Start- und Pegelton lauter als in Teil B und D
+X[-1] = ('Endton', dict(B, wave1=0, shape1=0), *X[-1][2:])
+build('E', 'Nachmessung', X, gap=1.25)
+build('P', 'Pegelton', [], start=12.0)
+os.remove(f'{out}/segmente_P.json')
 import base64
 f = lambda n: base64.b64encode(open(f'{out}/{n}', 'rb').read()).decode()
 h = open(here + '/sender.html', encoding='utf-8').read()
-h = h.replace('__B__', f('Teil_B_Filter.mid')).replace('__D__', f('Teil_D_Drive_Effekte.mid'))
+h = h.replace('__B__', f('Teil_B_Filter.mid')).replace('__D__', f('Teil_D_Drive_Effekte.mid')).replace('__E__', f('Teil_E_Nachmessung.mid')).replace('__P__', f('Teil_P_Pegelton.mid'))
 open(out + '/Ion_Sender.html', 'w', encoding='utf-8').write(h)
